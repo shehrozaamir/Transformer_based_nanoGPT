@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TransformerGPT — Neural Q&A Studio</title>
+
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
+  <link rel="shortcut icon" href="/static/favicon.svg" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div class="aurora aurora-1"></div>
+  <div class="aurora aurora-2"></div>
+  <div class="bg-grid"></div>
+
+  <div class="container">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo">
+          <i class="fa-solid fa-diagram-project"></i>
+        </div>
+        <div class="brand-text">
+          <h1>TransformerGPT <span class="badge-pro">Q&amp;A Studio</span></h1>
+          <p>Decoder-Only Multi-Head Self-Attention Word-Level Language Model</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <div class="status-pill" id="status-pill">
+          <span class="pulse-dot" id="status-dot"></span>
+          <span id="api-status-text">Checking Engine...</span>
+        </div>
+        <a href="/docs" target="_blank" class="btn-docs">
+          <i class="fa-solid fa-code"></i>
+          <span>FastAPI Docs</span>
+        </a>
+      </div>
+    </header>
+
+    <div class="notice-banner" id="checkpoint-banner" style="display: none;">
+      <i class="fa-solid fa-triangle-exclamation"></i>
+      <div>
+        <strong>Model checkpoint not found (`gpt_qa.pt`).</strong>
+        <span>Run <code>python gpt.py</code> in your terminal to train and save the weights first.</span>
+      </div>
+    </div>
+
+    <main class="studio-grid">
+      <section class="glass-card controls-panel">
+        <div class="card-header">
+          <div class="card-title">
+            <i class="fa-solid fa-terminal"></i>
+            <span>Prompt &amp; Sampling Studio</span>
+          </div>
+          <button type="button" class="btn-ghost" onclick="loadExamples()" title="Load fresh dataset questions">
+            <i class="fa-solid fa-shuffle"></i>
+            <span>Shuffle</span>
+          </button>
+        </div>
+
+        <div class="form-group">
+          <label class="field-label">
+            <span>Dataset Quick Questions</span>
+            <span class="label-hint">Click to autofill</span>
+          </label>
+          <div class="chips-wrap" id="examples-container">
+            <span class="chip skeleton-chip">Loading questions...</span>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <div class="label-row">
+            <label for="question-input" class="field-label">Your Question</label>
+            <button type="button" class="btn-link" onclick="clearQuestion()">Clear</button>
+          </div>
+          <div class="textarea-wrap">
+            <textarea
+              id="question-input"
+              rows="3"
+              placeholder="Ask anything from the trained Q&A knowledge base (e.g. Was Abraham Lincoln the sixteenth President of the United States?)"
+            >Was Abraham Lincoln the sixteenth President of the United States?</textarea>
+            <span class="shortcut-hint">Press <kbd>Enter</kbd> to Ask · <kbd>Shift+Enter</kbd> new line</span>
+          </div>
+        </div>
+
+        <div class="sliders-box">
+          <div class="slider-item">
+            <div class="slider-top">
+              <label for="temp-slider">Temperature</label>
+              <div class="slider-badges">
+                <span class="mode-tag" id="temp-mode">Precise</span>
+                <span class="mono-val" id="temp-val">0.45</span>
+              </div>
+            </div>
+            <input type="range" id="temp-slider" min="0.1" max="1.5" step="0.05" value="0.45" oninput="updateTempUI(this.value)" />
+          </div>
+
+          <div class="slider-item">
+            <div class="slider-top">
+              <label for="topk-slider">Top-K Filtering</label>
+              <span class="mono-val" id="topk-val">10</span>
+            </div>
+            <input type="range" id="topk-slider" min="0" max="60" step="5" value="10" oninput="document.getElementById('topk-val').innerText = this.value == 0 ? 'Off' : this.value" />
+          </div>
+
+          <div class="slider-item">
+            <div class="slider-top">
+              <label for="tokens-slider">Max Answer Tokens</label>
+              <span class="mono-val" id="tokens-val">40</span>
+            </div>
+            <input type="range" id="tokens-slider" min="10" max="90" step="5" value="40" oninput="document.getElementById('tokens-val').innerText = this.value" />
+          </div>
+        </div>
+
+        <button type="button" class="btn-primary" id="btn-ask" onclick="askTransformer()">
+          <i class="fa-solid fa-wand-magic-sparkles"></i>
+          <span>Generate Neural Answer</span>
+        </button>
+      </section>
+
+      <section class="glass-card output-panel">
+        <div class="card-header">
+          <div class="card-title">
+            <i class="fa-solid fa-microchip"></i>
+            <span>Transformer Response Stream</span>
+          </div>
+          <button type="button" class="btn-ghost" onclick="clearHistory()">
+            <i class="fa-solid fa-trash-can"></i>
+            <span>Clear Feed</span>
+          </button>
+        </div>
+
+        <div class="telemetry-grid">
+          <div class="metric-tile">
+            <span class="metric-label">Latency</span>
+            <span class="metric-value" id="metric-latency">-- ms</span>
+          </div>
+          <div class="metric-tile">
+            <span class="metric-label">Speed</span>
+            <span class="metric-value" id="metric-speed">-- tok/s</span>
+          </div>
+          <div class="metric-tile">
+            <span class="metric-label">Tokens</span>
+            <span class="metric-value" id="metric-tokens">--</span>
+          </div>
+          <div class="metric-tile">
+            <span class="metric-label">Parameters</span>
+            <span class="metric-value" id="metric-params">--</span>
+          </div>
+        </div>
+
+        <div class="chat-feed" id="chat-feed">
+          <div class="empty-state" id="empty-state">
+            <div class="empty-orb">
+              <i class="fa-solid fa-brain"></i>
+            </div>
+            <h3>Ready for Neural Inference</h3>
+            <p>Select a dataset question on the left or type your own prompt to watch the Transformer generate an answer token by token.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <section class="glass-card pipeline-card">
+      <div class="pipeline-header">
+        <span class="pipeline-title"><i class="fa-solid fa-layer-group"></i> Live Transformer Architecture Pipeline</span>
+        <span class="pipeline-meta" id="arch-meta">Loading architecture specs...</span>
+      </div>
+      <div class="pipeline-flow">
+        <div class="pipe-node">
+          <span class="pipe-step">01</span>
+          <strong>Token + Pos Emb</strong>
+          <small id="spec-vocab">Vocab · Block</small>
+        </div>
+        <i class="fa-solid fa-arrow-right pipe-arrow"></i>
+        <div class="pipe-node highlight-node">
+          <span class="pipe-step">02</span>
+          <strong>Causal Multi-Head Attn</strong>
+          <small id="spec-heads">Masked Self-Attention</small>
+        </div>
+        <i class="fa-solid fa-arrow-right pipe-arrow"></i>
+        <div class="pipe-node">
+          <span class="pipe-step">03</span>
+          <strong>FeedForward + LayerNorm</strong>
+          <small id="spec-layers">Residual Blocks</small>
+        </div>
+        <i class="fa-solid fa-arrow-right pipe-arrow"></i>
+        <div class="pipe-node">
+          <span class="pipe-step">04</span>
+          <strong>LM Head + Top-K</strong>
+          <small id="spec-device">FastAPI CPU/GPU</small>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>Built with PyTorch Custom Transformer &amp; FastAPI · Question-Answer Neural Studio</span>
+    </footer>
+  </div>
+
+  <script src="/static/script.js"></script>
+</body>
+</html>
